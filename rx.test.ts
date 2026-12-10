@@ -823,9 +823,30 @@ describe("open() objects", () => {
 		expect(Object.keys(obj)).toEqual([]);
 	});
 
-	test("length on object", () => {
+	test("length is data on an object, not its key count", () => {
 		const obj = opened({ a: 1, b: 2, c: 3 }) as any;
-		expect(obj.length).toBe(3);
+		expect(obj.length).toBe(undefined);
+		expect("length" in obj).toBe(false);
+		expect(Object.keys(obj).length).toBe(3);
+	});
+
+	test("a key named length reads as data", () => {
+		// A plain object, a large indexed one, and repeated shapes that share a schema
+		const big: Record<string, string> = {};
+		for (let i = 0; i < 200; i++) big[`w${i}`] = `v${i}`;
+		big.length = "x";
+		const shapes = [{ length: "a", other: 1 }, { length: "b", other: 2 }];
+		for (const obj of [
+			opened({ length: "x", other: "y" }) as any,
+			opened(big) as any,
+			(opened(shapes) as any)[0],
+		]) {
+			expect(typeof obj.length).toBe("string");
+			expect("length" in obj).toBe(true);
+			expect(Object.keys(obj)).toContain("length");
+		}
+		expect((opened(big) as any).length).toBe("x");
+		expect((opened(shapes) as any)[1].length).toBe("b");
 	});
 });
 

@@ -810,9 +810,9 @@ function _openContext(buffer: Uint8Array, refs?: Refs): OpenContext {
       }
 
       if (typeof prop === "symbol") return undefined;
-      if (prop === "length") return childCount(info);
 
       if (info.tag === "array") {
+        if (prop === "length") return childCount(info);
         const idx = Number(prop);
         if (Number.isInteger(idx) && idx >= 0) return getChild(info, idx);
         // Delegate Array.prototype methods to a materialized snapshot
@@ -836,8 +836,8 @@ function _openContext(buffer: Uint8Array, refs?: Refs): OpenContext {
       const info = nodeMap.get(target)!;
       if (prop === HANDLE) return true;
       if (typeof prop === "symbol") return false;
-      if (prop === "length") return true;
       if (info.tag === "array") {
+        if (prop === "length") return true;
         const idx = Number(prop);
         return Number.isInteger(idx) && idx >= 0 && idx < childCount(info);
       }

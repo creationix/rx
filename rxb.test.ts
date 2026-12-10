@@ -460,6 +460,15 @@ describe("proxy API", () => {
     expect(obj.users[1].name).toBe("bob");
   });
 
+  it("a key named length reads as data", () => {
+    const obj = open(encode({ length: "x", other: "y" })) as any;
+    expect(obj.length).toBe("x");
+    expect("length" in obj).toBe(true);
+    const none = open(encode({ a: 1 })) as any;
+    expect(none.length).toBe(undefined);
+    expect("length" in none).toBe(false);
+  });
+
   it("Object.keys works", () => {
     const obj = open(encode({ a: 1, b: 2, c: 3 })) as any;
     expect(Object.keys(obj)).toEqual(["a", "b", "c"]);
