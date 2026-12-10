@@ -11,9 +11,11 @@ const CLI = join(import.meta.dir, "rx-cli.ts");
 
 type RunResult = { stdout: string; stderr: string; exitCode: number };
 
-function run(args: string[], input?: string, env?: Record<string, string>): RunResult {
+function run(args: string[], input?: string, env?: Record<string, string>, cwd?: string): RunResult {
 	const proc = Bun.spawnSync({
-		cmd: ["bun", CLI, ...args],
+		// The bun running these tests, so they don't depend on bun being on PATH
+		cmd: [process.execPath, CLI, ...args],
+		cwd,
 		stdin: input === undefined ? "ignore" : new TextEncoder().encode(input),
 		stdout: "pipe",
 		stderr: "pipe",
@@ -485,17 +487,17 @@ describe("advanced commands", () => {
 
 	test("top-level './' triggers file completion", () => {
 		// dir contains sample.json/rx/rxb fixtures created in beforeAll
-		const r = run(["completions", "--complete", "--", "./"], undefined, {});
+		const r = run(["completions", "--complete", "--", "./"], undefined, {}, dir);
 		expect(r.exitCode).toBe(0);
-		// Should contain at least some of the data extensions when run from cwd
-		// (cwd here is rx project root, which has buildinfo.* files)
+		// Should contain at least some of the data extensions in dir
 		const lines = r.stdout.trim().split("\n");
 		expect(lines.some(l => l.endsWith(".json") || l.endsWith(".rx") || l.endsWith(".rxb") || l.endsWith("/"))).toBe(true);
 	});
 
 	test("top-level word matching no subcommand falls back to files", () => {
 		// "buildinfo" doesn't match any subcommand → should yield buildinfo.* files
-		const r = run(["completions", "--complete", "--", "buildinfo"]);
+		writeFileSync(join(dir, "buildinfo.json"), "{}");
+		const r = run(["completions", "--complete", "--", "buildinfo"], undefined, {}, dir);
 		expect(r.exitCode).toBe(0);
 		const lines = r.stdout.trim().split("\n").filter(Boolean);
 		expect(lines.length).toBeGreaterThan(0);
@@ -504,8 +506,8 @@ describe("advanced commands", () => {
 
 	test("top-level subcommand prefix takes precedence over files", () => {
 		// "s" matches subcommands (show, stats) — should NOT include any files even
-		// if there's a file starting with "s" in cwd
-		const r = run(["completions", "--complete", "--", "s"]);
+		// though dir has sample.json, sample.rx and sample.rxb
+		const r = run(["completions", "--complete", "--", "s"], undefined, {}, dir);
 		expect(r.exitCode).toBe(0);
 		const lines = r.stdout.trim().split("\n");
 		expect(lines).toContain("show");
