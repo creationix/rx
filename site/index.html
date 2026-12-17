@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RX · Read data in place</title>
+<meta name="description" content="RX is a text format for JSON-shaped data. Follow a pointer, inspect sample documents and learn when to use indexed reads.">
+<link rel="icon" href="/rx.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/page.js"></script>
+</head>
+<body>
+<header><nav class="wrap" aria-label="Main">
+<a class="brand" href="/"><img alt="" width="38" height="38" src="/rx.svg">RX</a>
+<a href="#examples">Examples</a><a href="#start">Quick start</a>
+<a href="https://github.com/creationix/rx">GitHub ↗</a>
+<a class="button" href="https://rx.run/">Open viewer ↗</a>
+</nav></header>
+<main>
+<section class="wrap hero">
+<div>
+<p class="label">RX / Data format</p>
+<h1>Read one value.<br><em>Skip the rest.</em></h1>
+<p class="intro">RX stores JSON-shaped data as text you can query in place. Encode a document once, then look up a key without turning the whole thing into JavaScript objects.</p>
+<div class="links"><a class="button" href="https://rx.run/?sample=planets">Explore in RX Viewer ↗</a><a href="#start">Use RX in JavaScript ↓</a></div>
+</div>
+<figure>
+<figcaption><span>Three stops</span><span>JSON → RX</span></figcaption>
+<svg viewBox="0 0 520 113" aria-hidden="true">
+<defs>
+<pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#547580"/></pattern>
+<g id="mars"><circle r="28" fill="#ffb57e"/><path d="M-25-12q14 9 28-2t22 2M-27 6q12-7 31 0t23 0M-17 20q12-7 30-1" stroke="#e97b56" stroke-width="6" fill="none"/><circle cx="9" cy="-4" r="4" fill="#bf593d"/></g>
+</defs>
+<rect width="520" height="113" fill="url(#dots)" opacity=".48"/>
+<path d="M80 62Q165 -14 260 62T440 62" stroke="#c3dfdf" stroke-dasharray="4 5" fill="none" stroke-width="1.7"/>
+<path d="m162 18 10 6-11 5M350 94l11 5-11 6" fill="#c3dfdf"/>
+<use href="#mars" x="80" y="62"/><circle cx="260" cy="62" r="33" fill="#68b7fb"/>
+<path d="M229 52q7-20 29-23l7 11-10 8-10 1-3 11zm21 13 14-1 9 10-11 18-5-14zm25-28 10 4 7 18-15-3-7-10z" fill="#83e5b7"/>
+<use href="#mars" x="440" y="62"/>
+</svg>
+<div class="json"><span>["Mars", "Earth", "Mars"]</span></div>
+<div class="tape" role="group" aria-label="Inspect a segment of the RX text"><button data-part="mars" aria-pressed="false">Mars,4</button><button data-part="earth" aria-pressed="false">Earth,5</button><button data-part="pointer" aria-pressed="true">^7</button><button data-part="array" aria-pressed="false">;f</button></div>
+<p class="hint">Select a segment · Read from right to left ←</p>
+<p id="detail" aria-live="polite">The pointer <code>^7</code> reaches back seven bytes to reuse “Mars”. The word appears twice in the trip and once in the encoded text.</p>
+</figure>
+</section>
+<section class="wrap section" id="examples">
+<p class="label">Sample documents</p>
+<h2>See the two views together.</h2>
+<p>Each example opens in Split view on rx.run. Select a value on the left to find its encoding on the right.</p>
+<div class="examples">
+<a href="https://rx.run/?sample=planets"><code>^7</code><span><b>Three stops ↗</b>Follow the pointer to the repeated planet.</span></a>
+<a href="https://rx.run/?sample=lander"><code>+</code><span><b>Lander telemetry ↗</b>Compare numbers, booleans and null.</span></a>
+<a href="https://rx.run/?sample=moons"><code>:</code><span><b>Moon catalog ↗</b>Expand two records with shared keys.</span></a>
+<a href="https://rx.run/?sample=routes"><code>#</code><span><b>Route index ↗</b>Find one path in an indexed map.</span></a>
+</div>
+</section>
+<section class="wrap section duo" id="start">
+<div>
+<p class="label">Quick start</p><h2>One request, one route.</h2>
+<p>Imagine a server with thousands of routes. Each request only needs one. At build time, encode the route table. At runtime, open the bytes and look up the requested path.</p>
+<p>The reader gives you a read-only view. Small maps can be scanned directly. Larger maps carry a sorted index so the reader can jump between keys.</p>
+<a href="https://github.com/creationix/rx/blob/main/docs/rx-format.md">Read the format specification ↗</a>
+</div>
+<div class="code">
+<pre><code>npm install @creationix/rx</code></pre>
+<pre><code><i>import</i> { encode, open } <i>from</i> <strong>"@creationix/rx"</strong>
+
+<small>// Build the artifact once.</small>
+<i>const</i> bytes = encode({
+  <strong>"/"</strong>: <strong>"home.html"</strong>,
+  <strong>"/notes"</strong>: <strong>"journal.html"</strong>
+})
+
+<small>// Look up one key from the bytes.</small>
+<i>const</i> routes = open(bytes)
+routes[<strong>"/notes"</strong>]  <small>// "journal.html"</small></code></pre>
+</div>
+</section>
+<section class="wrap section duo">
+<div><h2>When to use RX</h2><p>Try it for a route manifest, a catalog embedded in a browser app or a game’s item database. It helps most when you write infrequently and read small parts of a large document.</p></div>
+<div><h2>When to keep it simple</h2><p>For small documents or files people edit by hand, JSON is easier to read. For frequent updates or transactions, use a database. RX still needs access to the encoded bytes.</p></div>
+</section>
+</main>
+<footer class="wrap"><span>RX by <a href="https://github.com/creationix">Tim Caswell</a></span><span>RX grew out of the data encoding in <a href="https://rex.revision.site/">Rex</a>.</span></footer>
+</body>
+</html>

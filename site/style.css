@@ -1,0 +1,79 @@
+:root {
+  color-scheme:light dark;
+  --paper:light-dark(#fbfaf4,#0e1a20);
+  --ink:light-dark(#132d36,#edf7f5);
+  --muted:light-dark(#485e64,#c0cdcc);
+  --rule:light-dark(#d6dfdb,#32474c);
+  --accent:light-dark(#006c56,#80eac6);
+  --wash:light-dark(#e4f3ec,#193c36);
+  --mono:ui-monospace, "SFMono-Regular", Consolas, monospace;
+  background:var(--paper); color:var(--ink);
+  font:17px/1.6 system-ui,sans-serif;
+}
+* {box-sizing:border-box}
+body,h1,h2,figure,p,pre {margin:0}
+.wrap {width:min(1160px,91%);margin:auto}
+a {color:var(--accent);font-weight:650;text-underline-offset:.2em}
+a:hover {text-decoration:underline}
+:focus-visible {outline:3px solid #e69535;outline-offset:4px}
+header {border-bottom:1px solid var(--rule)}
+nav,.brand,footer,.links,figcaption {display:flex;align-items:center;gap:1.6rem;flex-wrap:wrap}
+nav {padding:1rem 0;font-size:.94rem}
+nav a,.brand {color:inherit;text-decoration:none}
+.brand {font:800 1.55rem/1 var(--mono);gap:.5rem;margin-right:auto}
+.button {display:inline-flex;background:var(--accent);color:var(--paper);padding:.74em 1.1em;border-radius:.5rem;text-decoration:none}
+.hero,.duo {display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:6%}
+.hero {padding:clamp(3rem,6vw,5rem) 0}
+.label,.hint,figcaption {font:600 .78rem/1.5 var(--mono);letter-spacing:.06em}
+.label {text-transform:uppercase;color:var(--accent);margin-bottom:1rem}
+h1,h2 {letter-spacing:-.055em;line-height:1.05;text-wrap:balance}
+h1 {font-size:clamp(2.8rem,5vw,4.35rem)}
+em {color:var(--accent);font-style:normal}
+h2 {font-size:clamp(1.9rem,3.5vw,2.65rem);margin-bottom:1.1rem}
+p {color:var(--muted);max-width:58ch;margin-bottom:1em}
+.intro {font-size:1.15rem;margin:1.35rem 0 1.8rem}
+.links {font-size:.92rem;gap:1rem}
+figure,.code {background:#11262f;color:#edf7f5;border:1px solid #324b53;border-radius:1.15rem;min-width:0;overflow:hidden}
+figure {box-shadow:0 20px 48px -28px #0a282d88;padding:clamp(1rem,2vw,1.65rem);container-type:inline-size}
+figcaption,footer {justify-content:space-between}
+figcaption {color:#b5cecf}
+figcaption span:first-child {color:#84f9ca}
+svg {display:block;margin:.95rem 0 .5rem;width:100%}
+.json {text-align:center;font:500 clamp(.92rem,4.6cqw,1.4rem)/1.5 var(--mono)}
+.tape {display:flex;justify-content:center;gap:1.3cqw;margin:1.2rem 0 .85rem}
+.tape button {font:600 6cqw/1.3 var(--mono);padding:1.9cqw 1.1cqw;cursor:pointer;border-radius:.4rem;color:#ffc08d;border:1px solid transparent;background:#25383c}
+.tape button:nth-child(3) {color:#d6a0ff;background:#392e50}
+.tape button:last-child {color:#ff9bc7;background:#442e43}
+.tape button:hover,.tape button[aria-pressed=true] {border-color:currentColor}
+.hint {text-align:center;letter-spacing:0;color:#b5cecf}
+#detail {border-top:1px solid #38505a;margin:1.1rem 0 0;padding-top:1rem;font-size:.95rem;min-height:5.6em;color:#e4eded}
+.section {border-top:1px solid var(--rule);padding:clamp(2.4rem,5vw,4rem) 0}
+.examples {display:grid;grid-template-columns:1fr 1fr;gap:0 6%;margin-top:2rem}
+.examples a {display:flex;gap:1.1rem;align-items:center;padding:1.3rem 0;border-top:1px solid var(--rule);font-weight:400;color:var(--muted);text-decoration:none}
+.examples b {display:block;color:var(--ink);font-size:1.12rem}
+.examples a:hover b {color:var(--accent);text-decoration:underline}
+.examples code {display:grid;place-items:center;flex:none;width:3rem;aspect-ratio:1;border-radius:.75rem;background:var(--wash);color:var(--accent);font:700 1.25rem var(--mono)}
+pre {padding:1.25rem;overflow:auto;font:.92rem/1.55 var(--mono)}
+pre+pre {border-top:1px solid #38505a}
+code {font-family:var(--mono)}
+i {font-style:normal;color:#a9d3ff}
+strong {color:#ffc08d;font-weight:400}
+small {color:#a3bdc0;font-size:inherit}
+footer {border-top:1px solid var(--rule);padding:2rem 0;font-size:.9rem;color:var(--muted)}
+@media(max-width:880px){
+ .hero,.duo,.examples {grid-template-columns:minmax(0,1fr);gap:1.6rem}
+ .wrap {max-width:36rem}
+ .examples {gap:0}
+ nav,footer {gap:.85rem}
+}
+@media(max-width:620px){
+ nav {justify-content:space-between}
+ nav a:not(.button,.brand) {order:1}
+ nav::after {content:'';width:100%;order:0;height:0;margin-bottom:-.85rem}
+ .links {align-items:start;flex-direction:column}
+ h1 {font-size:clamp(2.2rem,10vw,3.35rem)}
+ .intro {font-size:1.03rem}
+ .hero {padding:2rem 0}
+ nav {font-size:.85rem}
+ pre {font-size:.8rem}
+}
