@@ -8,13 +8,16 @@ on:
     paths:
       - '**'
 
+# bun runs every test. The CLI's and the site's need bun (they import
+# bun:test), so on Node the library's tests run, with vitest.
 jobs:
   bun:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
-      - run: bunx vitest run
+      - run: bun install
+      - run: bun run test
 
   node-20:
     runs-on: ubuntu-latest
@@ -23,7 +26,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '20'
-      - run: npx vitest run
+      - run: npm ci
+      - run: npm run test:node
 
   node-22:
     runs-on: ubuntu-latest
@@ -32,7 +36,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - run: npx vitest run
+      - run: npm ci
+      - run: npm run test:node
 
   node-24:
     runs-on: ubuntu-latest
@@ -41,4 +46,5 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: npx vitest run
+      - run: npm ci
+      - run: npm run test:node

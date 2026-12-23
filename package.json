@@ -40,7 +40,8 @@
 		"build:shebang": "printf '#!/usr/bin/env node\\n' | cat - dist/rx-cli.js > dist/rx-cli.tmp && mv dist/rx-cli.tmp dist/rx-cli.js",
 		"build": "bun run build:clean && bun run build:esm && bun run build:cjs && bun run build:types && bun run build:shebang",
 		"prepublishOnly": "bun test && bun run build",
-		"test": "bun test"
+		"test": "bun test",
+		"test:node": "vitest run --exclude rx-cli.test.ts --exclude site.test.ts"
 	},
 	"publishConfig": {
 		"access": "public"
