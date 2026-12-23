@@ -1,0 +1,147 @@
+name: Release
+
+# Publishes a GitHub release with the npm package, and publishes the package
+# to npm. Either push a tag like v0.10.1 that matches the package.json
+# version, or run this workflow by hand on a branch: it then releases that
+# branch's package.json version and creates the tag itself.
+#
+# npm takes it by trusted publishing: GitHub vouches for this workflow, and no
+# token is kept that could expire. It's registered for this repository and the
+# workflow release.yml, with no environment, which is why the npm job stays in
+# this file under this name:
+#   https://www.npmjs.com/package/@creationix/rx/access (Trusted Publisher)
+# npm answers 404 when that registration is missing.
+# Run by hand with a version, the workflow only publishes that release's
+# package to npm: for one whose upload failed.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Only publish the package of this release to npm, as 0.10.1. Empty releases the branch.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          check-latest: true
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@v4
+      - name: Check the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          expected=$(node -p 'require("./package.json").version')
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [ "$version" != "$expected" ]; then
+              echo "::error::tag $GITHUB_REF_NAME doesn't match package.json version $expected"
+              exit 1
+            fi
+          else
+            version="$expected"
+            if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::v$version is already released; bump the version in package.json"
+              exit 1
+            fi
+          fi
+          if ! grep -qxF "## $version" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: bun run test
+      - run: bun run build
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir release
+          npm pack --pack-destination release
+          # The release's notes are this version's section of the changelog.
+          awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > release/NOTES.md
+          (cd release && sha256sum "creationix-rx-$VERSION.tgz" > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          # A pushed tag already exists; a manual run creates it at this commit.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then target="--verify-tag"; else target="--target $GITHUB_SHA"; fi
+          gh release create "v$VERSION" "release/creationix-rx-$VERSION.tgz" release/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "RX $VERSION" \
+            --notes-file release/NOTES.md \
+            $target $prerelease
+
+  # Publishes the GitHub release's tarball, checked against its SHA256SUMS, and
+  # skips a version already there. Trusted publishing: no token, so keep this
+  # job in release.yml.
+  npm:
+    name: npm
+    needs: [build, publish]
+    if: ${{ !cancelled() && (inputs.version || needs.publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # GitHub's token for this run, which npm exchanges
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          check-latest: true
+          registry-url: https://registry.npmjs.org
+      - name: Publish the released package to npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || needs.build.outputs.version }}
+        run: |
+          tag=latest
+          case "$VERSION" in
+            *[!0-9A-Za-z.-]*|'') echo "::error::'$VERSION' is no version"; exit 1 ;;
+            *-*) tag=next ;;
+          esac
+          if [ "$(npm view "@creationix/rx@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "$VERSION is already on npm: not published"
+            exit 0
+          fi
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release \
+            --pattern "creationix-rx-$VERSION.tgz" --pattern SHA256SUMS
+          (cd release && sha256sum --check --ignore-missing SHA256SUMS)
+          # Trusted publishing needs npm 11.5.1 or later.
+          if [ "$(printf '%s\n' 11.5.1 "$(npm --version)" | sort -V | head -1)" != 11.5.1 ]; then npm install -g npm@latest; fi
+          npm publish "./release/creationix-rx-$VERSION.tgz" --tag "$tag"
