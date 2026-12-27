@@ -159,6 +159,33 @@ export function fromZigZag(num: number): number {
   return num % 2 === 0 ? num / 2 : (num + 1) / -2;
 }
 
+// The same for whole numbers whose zigzag form is past 2^53, where a double
+// loses the low bit, and with it the sign.
+export function toZigZagBig(num: number | bigint): bigint {
+  const big = BigInt(num);
+  return big < 0n ? big * -2n - 1n : big * 2n;
+}
+
+export function fromZigZagBig(num: bigint): bigint {
+  return num & 1n ? -(num + 1n) / 2n : num / 2n;
+}
+
+/** True if toZigZag is exact for a whole number. */
+export function fitsZigZag(num: number | bigint): num is number {
+  return typeof num === "number" && num >= -0x10000000000000 && num <= Number.MAX_SAFE_INTEGER;
+}
+
+// Read a b64 number of any size from a byte range
+export function b64ReadBig(data: Uint8Array, left: number, right: number): bigint {
+  let result = 0n;
+  for (let i = left; i < right; i++) {
+    const digit = b64decodeTable[data[i]!]!;
+    if (digit === 0xff) throw new Error(`Invalid base64 character code: ${data[i]}`);
+    result = result * 64n + BigInt(digit);
+  }
+  return result;
+}
+
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -193,35 +220,21 @@ const ENCODE_DEFAULTS = {
 
 // ── Number helpers ──
 
-function trimZeroes(str: string): [number, number] {
-  // Manual scan avoids the /0+$/ regex allocation and state machine overhead.
-  let end = str.length;
-  while (end > 0 && str.charCodeAt(end - 1) === 48) end--;
-  const trimmed = end === str.length ? str : str.substring(0, end);
-  return [parseInt(trimmed, 10), str.length - end];
-}
-
-export function splitNumber(val: number): [number, number] {
-  if (Number.isInteger(val)) {
-    if (Math.abs(val) < 10) return [val, 0];
-    if (Math.abs(val) < 9.999999999999999e20) return trimZeroes(val.toString());
-  }
-  const decStr = val.toPrecision(14).match(/^([-+]?\d+)(?:\.(\d+))?$/);
-  if (decStr) {
-    const b1 = parseInt((decStr[1] ?? "") + (decStr[2] ?? ""), 10);
-    const e1 = -(decStr[2]?.length ?? 0);
-    if (e1 === 0) return [b1, 0];
-    const [b2, e2] = splitNumber(b1);
-    return [b2, e1 + e2];
-  }
-  const sciStr = val.toExponential(14).match(/^([+-]?\d+)(?:\.(\d+))?(?:e([+-]?\d+))$/);
-  if (sciStr) {
-    const e1 = -(sciStr[2]?.length ?? 0);
-    const e2 = parseInt(sciStr[3] ?? "0", 10);
-    const [b1, e3] = trimZeroes(sciStr[1] + (sciStr[2] ?? ""));
-    return [b1, e1 + e2 + e3];
-  }
-  throw new Error(`Invalid number format: ${val}`);
+// Splits a finite number into a whole base and a power of 10, from the shortest
+// digits that read back as the same number. A base outside the safe integers,
+// which can have 17 digits, is a bigint so that none of them are lost.
+export function splitNumber(val: number): [number | bigint, number] {
+  if (Number.isInteger(val) && Math.abs(val) < 10) return [val, 0];
+  const match = /^(-?\d+)(?:\.(\d+))?(?:e([-+]\d+))?$/.exec(String(val));
+  if (!match) throw new Error(`Invalid number format: ${val}`);
+  const fraction = match[2] ?? "";
+  const digits = match[1]! + fraction;
+  let end = digits.length;
+  while (end > 1 && digits.charCodeAt(end - 1) === 48) end--;
+  const text = digits.substring(0, end);
+  const base = Number(text);
+  const exp = Number(match[3] ?? 0) - fraction.length + digits.length - end;
+  return [Number.isSafeInteger(base) ? base : BigInt(text), exp];
 }
 
 // Compare two strings in UTF-8 byte order (code point order preserves UTF-8 ordering)
@@ -396,8 +409,13 @@ export function encode(rootValue: unknown, options?: EncodeOptions): Uint8Array 
     return pos;
   }
 
-  function emitSigned(tag: number, value: number) {
-    return emitUnsigned(tag, toZigZag(value));
+  function emitSigned(tag: number, value: number | bigint) {
+    if (fitsZigZag(value)) return emitUnsigned(tag, toZigZag(value));
+    let digits = "";
+    for (let rest = toZigZagBig(value); rest > 0n; rest /= 64n) {
+      digits = String.fromCharCode(b64encodeTable[Number(rest % 64n)]!) + digits;
+    }
+    return pushASCII(String.fromCharCode(tag) + digits);
   }
 
   // Pre-scan refs for schema keys
@@ -646,7 +664,7 @@ export function encode(rootValue: unknown, options?: EncodeOptions): Uint8Array 
     if (value === Infinity) return pushASCII("'inf");
     if (value === -Infinity) return pushASCII("'nif");
     const [base, exp] = splitNumber(value);
-    if (exp >= 0 && exp < 5 && Number.isInteger(base) && Number.isSafeInteger(base)) {
+    if (exp >= 0 && exp < 5 && Number.isSafeInteger(value)) {
       return emitSigned(TAG_PLUS, value);
     }
     emitSigned(TAG_PLUS, base);

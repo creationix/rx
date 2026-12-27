@@ -1907,11 +1907,24 @@ describe("round-trip", () => {
 		expect(roundTrip(5e-324)).toBe(5e-324); // Number.MIN_VALUE
 	});
 
-	test("floats with moderate precision", () => {
-		// Encoder uses toPrecision(14), so ~14 significant digits survive
-		expect(roundTrip(0.1 + 0.2)).toBeCloseTo(0.1 + 0.2, 14);
-		expect(roundTrip(1.23456789012345)).toBeCloseTo(1.23456789012345, 13);
-		expect(roundTrip(9.876543210987e12)).toBe(9.876543210987e12);
+	test("floats with up to 17 digits come back exactly", () => {
+		for (const value of exactNumbers()) {
+			expect(roundTrip(value)).toBe(value);
+			expect(roundTrip(-value)).toBe(-value);
+		}
+	});
+
+	test("fractions close to a whole number, and large ones, stay readable", () => {
+		expect(roundTrip(100000000000000.5)).toBe(100000000000000.5);
+		expect(roundTrip(0.9999999999999999)).toBe(0.9999999999999999);
+		expect(roundTrip(12345678901234.5)).toBe(12345678901234.5);
+		expect(roundTrip(123456789012345.6)).toBe(123456789012345.6);
+	});
+
+	test("numbers with few digits are written as before", () => {
+		expect(stringify(3.14)).toBe("+9Q*3");
+		expect(stringify(1000)).toBe("+vg");
+		expect(stringify(1e6)).toBe("+2*c");
 	});
 
 	// ── String edge cases ──
@@ -2777,3 +2790,23 @@ describe("cursor corruption regressions", () => {
 		}
 	});
 });
+
+// Awkward doubles, and random ones from every exponent
+function exactNumbers(): number[] {
+	const numbers = [
+		0.1 + 0.2, 1 / 3, Math.PI, 1.23456789012345, 9.876543210987e12,
+		Number.MAX_VALUE, Number.MIN_VALUE, Number.EPSILON, 2.2250738585072014e-308,
+		2 ** 52 - 1, 2 ** 52, 2 ** 52 + 1, 2 ** 53 - 1, 2 ** 53, 2 ** 53 + 2, 2 ** 60, 2 ** 63, 2 ** 64,
+		999999999999999.9, 1e20, 1e21, 123456789012345680000,
+	];
+	const view = new DataView(new ArrayBuffer(8));
+	let seed = 1;
+	const next = () => (seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0;
+	while (numbers.length < 20000) {
+		view.setUint32(0, next());
+		view.setUint32(4, next());
+		const value = Math.abs(view.getFloat64(0));
+		if (Number.isFinite(value)) numbers.push(value, (next() / 2 ** 32) * 1e16);
+	}
+	return numbers;
+}

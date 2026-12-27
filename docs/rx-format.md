@@ -103,6 +103,8 @@ number = "+" , varint , [ "*" , varint ] ;
 
 Numbers are encoded as a zigzag signed integer base optionally combined with a zigzag signed power of 10 exponent. When the exponent is small and non-negative, the encoder folds it into the base and omits the `*` suffix.
 
+A 64-bit float can need 17 significant digits, so a base can be larger than 2^53. A decoder that uses floats for whole numbers must read such a base as a 64-bit integer, or it loses the last digits and, for negative numbers, the sign.
+
 Special float values use refs instead: **`'inf`** (+Infinity), **`'nif`** (-Infinity), **`'nan`** (NaN).
 
 | JSON      | RX      | Base | Exp | Notes                          |

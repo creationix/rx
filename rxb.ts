@@ -25,6 +25,8 @@
 import {
   toZigZag,
   splitNumber,
+  fitsZigZag,
+  toZigZagBig,
   makeKey,
   INDEX_THRESHOLD,
   STRING_CHAIN_THRESHOLD,
@@ -129,6 +131,13 @@ export function tagVarintRead(
   const value = tagBits + extValue * 8;
 
   return { tag, value, left: pos };
+}
+
+/** The exact value of the tag+varint in data[left..right), for one past 2^53. */
+export function tagVarintReadBig(data: Uint8Array, left: number, right: number): bigint {
+  let ext = 0n;
+  for (let i = left + 1; i < right; i++) ext = ext << 7n | BigInt(data[i]! & 0x7F);
+  return ext << 3n | BigInt(data[left]! >> 4 & 7);
 }
 
 // ── String encoding helpers ──
@@ -339,8 +348,17 @@ export function encode(rootValue: unknown, options?: EncodeOptions): Uint8Array 
     return pos;
   }
 
-  function emitSigned(tag: number, value: number) {
-    return emitTagVarint(tag, toZigZag(value));
+  function emitSigned(tag: number, value: number | bigint) {
+    if (fitsZigZag(value)) return emitTagVarint(tag, toZigZag(value));
+    const zigzag = toZigZagBig(value);
+    const bytes: number[] = [];
+    for (let rest = zigzag >> 3n; rest > 0n; rest >>= 7n) bytes.unshift(Number(rest & 0x7Fn) | 0x80);
+    bytes.unshift(Number(zigzag & 7n) << 4 | tag);
+    ensureCapacity(bytes.length);
+    buf.set(bytes, off);
+    pos += bytes.length;
+    off += bytes.length;
+    return pos;
   }
 
   // Pre-scan refs for schema keys
@@ -547,7 +565,7 @@ export function encode(rootValue: unknown, options?: EncodeOptions): Uint8Array 
     if (value === Infinity) return emitTagVarint(TAG_REF, REF_INF);
     if (value === -Infinity) return emitTagVarint(TAG_REF, REF_NINF);
     const [base, exp] = splitNumber(value);
-    if (exp >= 0 && exp < 5 && Number.isInteger(base) && Number.isSafeInteger(base)) {
+    if (exp >= 0 && exp < 5 && Number.isSafeInteger(value)) {
       return emitSigned(TAG_INT, value);
     }
     emitSigned(TAG_INT, base);
