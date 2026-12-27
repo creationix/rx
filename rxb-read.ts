@@ -14,6 +14,7 @@
 
 import {
   tagVarintRead,
+  tagVarintReadBig,
   hexDecode,
   b64sDecode,
   TAG_INT,
@@ -37,7 +38,7 @@ import {
   REF_EXTERNAL_BASE,
 } from "./rxb.ts";
 
-import { fromZigZag } from "./rx.ts";
+import { fromZigZag, fromZigZagBig } from "./rx.ts";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -115,7 +116,7 @@ export function read(c: Cursor): Tag {
 
   switch (tag) {
     case TAG_INT:
-      c.val = fromZigZag(value);
+      c.val = Number.isSafeInteger(value) ? fromZigZag(value) : Number(fromZigZagBig(tagVarintReadBig(data, left, c.right)));
       return c.tag = "int";
 
     case TAG_DECIMAL: {
@@ -123,7 +124,9 @@ export function read(c: Cursor): Tag {
       const savedRight = c.right;
       c.right = left;
       read(c);
-      c.val = parseFloat(`${c.val}e${exp}`);
+      // A base with up to 17 digits can be more than c.val holds exactly
+      const base = Number.isSafeInteger(c.val) ? c.val : fromZigZagBig(tagVarintReadBig(data, c.left, left));
+      c.val = parseFloat(`${base}e${exp}`);
       c.right = savedRight;
       return c.tag = "float";
     }

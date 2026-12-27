@@ -20,6 +20,8 @@ import {
   b64encodeTable,
   isB64,
   fromZigZag,
+  fromZigZagBig,
+  b64ReadBig,
   TAG_COMMA,
   TAG_DOT,
   TAG_COLON,
@@ -103,6 +105,11 @@ function unpackIndex(c: Cursor, data: Uint8Array, left: number, right: number): 
   c.ixCount = packed >> 3;
 }
 
+// The integer whose tag is at left, given its b64 digits read as a double
+function readInt(data: Uint8Array, left: number, right: number, b64: number): number {
+  return Number.isSafeInteger(b64) ? fromZigZag(b64) : Number(fromZigZagBig(b64ReadBig(data, left + 1, right)));
+}
+
 /** Read one node ending at c.right. Fills all cursor fields. Returns the tag. */
 export function read(c: Cursor): Tag {
   const { data } = c;
@@ -147,7 +154,7 @@ export function read(c: Cursor): Tag {
       return c.tag = "str";
 
     case 0x2b: // + — integer
-      c.val = fromZigZag(b64);
+      c.val = readInt(data, left, right, b64);
       return c.tag = "int";
 
     case 0x2a: { // * — float (exponent)
@@ -155,7 +162,9 @@ export function read(c: Cursor): Tag {
       const savedRight = c.right;
       c.right = left;
       read(c);
-      c.val = parseFloat(`${c.val}e${exp}`);
+      // A base with up to 17 digits can be more than c.val holds exactly
+      const base = Number.isSafeInteger(c.val) ? c.val : fromZigZagBig(b64ReadBig(data, c.left + 1, left));
+      c.val = parseFloat(`${base}e${exp}`);
       c.right = savedRight;
       return c.tag = "float";
     }
@@ -1007,7 +1016,7 @@ export function inspect(buffer: Uint8Array, refs?: Refs): ASTNode {
 
     switch (tagByte) {
       case 0x2b: // + integer (signed)
-        b64val = fromZigZag(b64Read(buffer, left + 1, right));
+        b64val = readInt(buffer, left, right, b64Read(buffer, left + 1, right));
         size = 0;
         break;
       case 0x2a: { // * decimal (signed exponent)

@@ -71,7 +71,7 @@ Body bytes (to the left of the tag byte) are never scanned, so arbitrary body co
 | 2     | 0–1,023      | 10         |
 | 3     | 0–131,071    | 17         |
 | 4     | 0–16,777,215 | 24         |
-| 5+    | up to 2⁵³    | 31+        |
+| 5+    | up to 2⁶⁴    | 31+        |
 
 ---
 
@@ -117,6 +117,8 @@ Signed integers use zigzag encoding: 0 → 0, -1 → 1, 1 → 2, -2 → 3, …
 ```
 
 Represents `base × 10^exp`. The base is an integer node (tag `0x0`) immediately to the left.
+
+As in [RX](./rx-format.md), a base can be larger than 2^53 and must then be read as a 64-bit integer.
 
 Small non-negative exponents (0–4) are folded into the base and omit the decimal tag, same as RX.
 

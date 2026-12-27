@@ -172,8 +172,21 @@ describe("primitives", () => {
 
   it("encodes large integers", () => {
     expect(cur(Number.MAX_SAFE_INTEGER).val).toBe(Number.MAX_SAFE_INTEGER);
-    // MIN_SAFE_INTEGER loses precision in zigzag (same as rx.ts) — test a large negative that works
     expect(cur(-4503599627370495).val).toBe(-4503599627370495);
+    expect(cur(Number.MIN_SAFE_INTEGER).val).toBe(Number.MIN_SAFE_INTEGER);
+  });
+
+  it("gives doubles back exactly", () => {
+    const numbers = [0.1 + 0.2, Math.PI, 1 / 3, Number.MAX_VALUE, Number.MIN_VALUE, 12345678901234.5, 123456789012345.6, 2 ** 53, 2 ** 60, 2 ** 64, 1e21];
+    let seed = 7;
+    for (let i = 0; i < 10000; i++) {
+      seed = Math.imul(seed, 1664525) + 1013904223 | 0;
+      numbers.push((seed / 2 ** 31 + i) * 10 ** (i % 600 - 300));
+    }
+    for (const n of numbers) {
+      expect(cur(n).val).toBe(n);
+      expect(cur(-n).val).toBe(-n);
+    }
   });
 
   it("encodes floats", () => {
