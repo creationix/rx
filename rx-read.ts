@@ -529,8 +529,42 @@ export function findByPrefix(
 
   const { data } = container;
 
-  // TODO: schema-based objects
-  if (container.schema !== 0) return;
+  if (container.schema !== 0) {
+    // Schema object: content has only values, keys come from schema.
+    // Positions are kept in locals because the visitor may reuse the scratch cursors.
+    _s.data = data;
+    _s.right = container.schema;
+    read(_s);
+    if (_s.tag === "ptr") {
+      _s.right = _s.val;
+      read(_s);
+    }
+    const keysOnly = _s.tag === "array";
+    if (!keysOnly && _s.tag !== "object") return;
+
+    let keyRight = _s.val;
+    const keyEnd = _s.left;
+    let valRight = container.val;
+    const valEnd = container.left;
+    while (keyRight > keyEnd && valRight > valEnd) {
+      const matchRight = keyRight;
+      _k.data = data; _k.right = keyRight; read(_k);
+      const matched = strHasPrefix(_k, prefix);
+      keyRight = _k.left;
+      if (!keysOnly) {
+        // Skip the value stored next to the key in the schema object
+        _s.data = data; _s.right = keyRight; read(_s);
+        keyRight = _s.left;
+      }
+      c.data = data; c.right = valRight; read(c);
+      valRight = c.left;
+      if (matched) {
+        _cc.data = data; _cc.right = matchRight; read(_cc);
+        if (visitor(_cc, c) === false) return;
+      }
+    }
+    return;
+  }
 
   if (container.ixWidth > 0 && container.ixCount > 0) {
     // Binary search: index entries are sorted and point to keys
