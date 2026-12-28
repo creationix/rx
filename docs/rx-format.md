@@ -6,6 +6,8 @@ RX covers the same data model as JSON: maps, lists, strings, numbers, booleans, 
 
 > For interactive inspection, paste any RX or JSON into the live viewer at **[rx.run](https://rx.run/)**.
 
+> **Two formats are called RX.** This one is read right to left. The one written by [Rex](https://github.com/creationix/rex/blob/main/docs/rx-format.md) is read left to right: `"hello"` is `hello,5` here and `5,hello` there. Neither can read the other's files.
+
 ---
 
 ## Reading direction
@@ -328,12 +330,9 @@ A schema map stores only values in its content body. The schema node appears as 
 
 The encoder detects shared key sets **automatically**. The first map with a given key set is encoded normally; subsequent maps with the same keys store only their values and a pointer back to the first map's key layout.
 
-Lookup cost for schema maps depends on the schema source:
+Looking a key up in a schema map is **O(n)**, whether the schema is a map or a list of keys. Values are matched to keys by position, so a reader has to know how many keys come before the one it wants. An index on the schema doesn't tell it that: it's sorted by key, and finds where a key is, but not its position.
 
-- If the schema points to an **indexed object**, key lookup in the schema is **O(log n)**.
-  Combined with indexed value access in the schema map (**O(1)**), total lookup remains **O(log n)**.
-- If the schema points to a **list of keys**, key lookup is **O(n)** (key order is not assumed sorted).
-  Combined with indexed value access in the schema map (**O(1)**), total lookup is **O(n)**.
+In this library, `findKey` scans the schema's keys on each call. `open()` scans them once per map, on the first access by key, and keeps a table that later lookups use.
 
 ### External refs
 
