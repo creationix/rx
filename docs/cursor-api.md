@@ -40,7 +40,7 @@ while (right > end) {
 ```ts
 const v = makeCursor(data);
 if (findKey(v, container, "myKey")) {
-  // v points at the value — O(log n) on indexed objects, O(n) otherwise
+  // v points at the value — O(log n) on indexed objects with their own keys, O(n) otherwise
 }
 
 seekChild(c, container, 5);    // O(1) indexed array access
@@ -76,8 +76,8 @@ The variable-length base-64 integer encoding used internally by RX is also expor
 ```ts
 import { b64Stringify, b64Parse, b64Sizeof, toZigZag, fromZigZag } from "@creationix/rx";
 
-b64Stringify(255)  // "3V"
-b64Parse("3V")     // 255
+b64Stringify(255)  // "3_"
+b64Parse("3_")     // 255
 b64Sizeof(255)     // 2 (digits needed)
 toZigZag(-1)       // 1
 fromZigZag(1)      // -1
