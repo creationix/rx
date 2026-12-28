@@ -32,6 +32,7 @@ import {
   readStr,
   makeCursor,
   findKey,
+  findByPrefix,
   seekChild,
   collectChildren,
   resolveStr,
@@ -446,6 +447,26 @@ describe("schema", () => {
     expect(decoded[2]!.name).toBe("carol");
     expect(decoded[0]!.age).toBe(30);
     expect(decoded[1]!.age).toBe(25);
+  });
+
+  it("findByPrefix finds matching keys in schema objects", () => {
+    const arr = cur([0, 1, 2].map((n) => ({ "/api/a": n, "/x": [n], "/api/b": n + 10 })));
+    const row = makeCursor(arr.data);
+    const c = makeCursor(arr.data);
+    const offsets: number[] = [];
+    const count = collectChildren(arr, offsets);
+    let shared = 0;
+    for (let i = 0; i < count; i++) {
+      row.right = offsets[i]!;
+      read(row);
+      if (row.schema !== 0) shared++;
+      const results: [string, number][] = [];
+      findByPrefix(c, row, "/api/", (key, value) => {
+        results.push([resolveStr(key), value.val]);
+      });
+      expect(results.sort()).toEqual([["/api/a", i], ["/api/b", i + 10]]);
+    }
+    expect(shared).toBeGreaterThan(0);
   });
 });
 

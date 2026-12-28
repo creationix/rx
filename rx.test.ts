@@ -1057,6 +1057,57 @@ describe("findByPrefix", () => {
 		expect(results.sort()).toEqual([["/foo/bar", 1], ["/foo/baz", 2]]);
 	});
 
+	test("finds matching keys in objects with a shared schema", () => {
+		// Same keys on every row, so all but one of them store a schema pointer.
+		const rows = [0, 1, 2].map((n) => ({ "/api/a": n, "/x": [n], "/api/b": { n }, "/api/c": n + 10 }));
+		for (const options of [{}, { indexThreshold: 0 }]) {
+			const arr = cur(rows, options);
+			const row = makeCursor(arr.data);
+			const c = makeCursor(arr.data);
+			const offsets: number[] = [];
+			const count = collectChildren(arr, offsets);
+			expect(count).toBe(3);
+			let shared = 0;
+			for (let i = 0; i < count; i++) {
+				row.right = offsets[i]!;
+				read(row);
+				if (row.schema !== 0) shared++;
+				const results: [string, string, number][] = [];
+				findByPrefix(c, row, "/api/", (key, value) => {
+					results.push([resolveStr(key), value.tag, value.tag === "int" ? value.val : -1]);
+				});
+				expect(results.sort()).toEqual([
+					["/api/a", "int", i],
+					["/api/b", "object", -1],
+					["/api/c", "int", i + 10],
+				]);
+			}
+			expect(shared).toBeGreaterThan(0);
+		}
+	});
+
+	test("visitor can stop or run other lookups in objects with a shared schema", () => {
+		const arr = cur([{ a1: 0, a2: 0, b: 0 }, { a1: 1, a2: 1, b: 1 }]);
+		const row = makeCursor(arr.data);
+		const other = makeCursor(arr.data);
+		const c = makeCursor(arr.data);
+		const offsets: number[] = [];
+		collectChildren(arr, offsets);
+		for (let i = 0; i < 2; i++) {
+			row.right = offsets[i]!;
+			read(row);
+			let calls = 0;
+			findByPrefix(c, row, "a", () => { calls++; return false; });
+			expect(calls).toBe(1);
+			const found: string[] = [];
+			findByPrefix(c, row, "a", (key) => {
+				found.push(resolveStr(key));
+				findKey(other, row, "b"); // reuses the shared scratch cursors
+			});
+			expect(found.sort()).toEqual(["a1", "a2"]);
+		}
+	});
+
 	test("on non-object does nothing", () => {
 		const arr = cur([1, 2, 3]);
 		const c = makeCursor(arr.data);
