@@ -122,7 +122,7 @@ All three handle `str`, `ptr`, and `chain` nodes transparently via `nodeCompare`
 
 1. **Sorted + indexed, no schema** (`ixWidth > 0`, `schema === 0`): Binary search via `seekChild` + `strCompare`. O(log n). ~15 comparisons for 35K keys.
 
-2. **Schema objects** (`schema !== 0`): Linear scan that reads keys from the schema node (usually a pointer to another object's key layout) while stepping through values in the content. Handles both object-shaped and array-shaped schemas. Cursors have no refs dictionary, so a key is never found in an object whose schema is a ref: read those with `open()`.
+2. **Schema objects** (`schema !== 0`): Linear scan that reads keys from the schema node (usually a pointer to another object's key layout) while stepping through values in the content. Handles both object-shaped and array-shaped schemas. Cursors have no refs dictionary, so neither `findKey` nor `findByPrefix` finds any key in an object whose schema is a ref: read those with `open()`.
 
 3. **Non-indexed, no schema**: Linear scan through interleaved key/value pairs. O(n).
 
